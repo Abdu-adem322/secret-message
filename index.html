@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+<title>Secure Message Vault</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial,sans-serif;
+    background:#0f172a;
+    color:white;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+
+.container{
+    width:100%;
+    max-width:700px;
+    background:#1e293b;
+    padding:30px;
+    border-radius:20px;
+    box-shadow:0 0 30px rgba(0,0,0,0.4);
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+}
+
+h2{
+    margin-top:20px;
+    margin-bottom:10px;
+}
+
+textarea,
+input{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:10px;
+    background:#334155;
+    color:white;
+    font-size:15px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    margin-top:12px;
+    border:none;
+    border-radius:10px;
+    background:#3b82f6;
+    color:white;
+    cursor:pointer;
+}
+
+hr{
+    margin:25px 0;
+}
+
+#result{
+    margin-top:15px;
+    padding:12px;
+    background:#334155;
+    border-radius:10px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h1>🔐 Secure Message Vault</h1>
+
+<h2>Encrypt</h2>
+
+<textarea id="message" placeholder="Type your secret message..."></textarea>
+
+<input type="password" id="password" placeholder="Enter password">
+
+<button onclick="encryptMessage()">Encrypt</button>
+
+<input type="text" id="encryptedOutput" readonly>
+
+<button onclick="copyCode()">Copy Code</button>
+
+<hr>
+
+<h2>Decrypt</h2>
+
+<input type="text" id="encryptedInput" placeholder="Paste encrypted text">
+
+<input type="password" id="decryptPassword" placeholder="Enter password">
+
+<button onclick="decryptMessage()">Decrypt</button>
+
+<p id="result"></p>
+
+</div>
+
+<script>
+
+async function encryptMessage() {
+    const message = document.getElementById("message").value;
+    const password = document.getElementById("password").value;
+
+    const enc = new TextEncoder();
+
+    const passwordKey = await crypto.subtle.digest(
+        "SHA-256",
+        enc.encode(password)
+    );
+
+    const key = await crypto.subtle.importKey(
+        "raw",
+        passwordKey,
+        { name: "AES-GCM" },
+        false,
+        ["encrypt"]
+    );
+
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+
+    const encrypted = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        key,
+        enc.encode(message)
+    );
+
+    const combined = new Uint8Array(iv.length + encrypted.byteLength);
+
+    combined.set(iv);
+    combined.set(new Uint8Array(encrypted), iv.length);
+
+    document.getElementById("encryptedOutput").value =
+        btoa(String.fromCharCode(...combined));
+}
+
+async function decryptMessage() {
+    try {
+        const encryptedText =
+            document.getElementById("encryptedInput").value;
+
+        const password =
+            document.getElementById("decryptPassword").value;
+
+        const data = Uint8Array.from(
+            atob(encryptedText),
+            c => c.charCodeAt(0)
+        );
+
+        const iv = data.slice(0,12);
+        const ciphertext = data.slice(12);
+
+        const passwordKey = await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(password)
+        );
+
+        const key = await crypto.subtle.importKey(
+            "raw",
+            passwordKey,
+            { name:"AES-GCM" },
+            false,
+            ["decrypt"]
+        );
+
+        const decrypted = await crypto.subtle.decrypt(
+            { name:"AES-GCM", iv },
+            key,
+            ciphertext
+        );
+
+        document.getElementById("result").innerText =
+            new TextDecoder().decode(decrypted);
+
+    } catch {
+        document.getElementById("result").innerText =
+            "❌ Wrong password or invalid message";
+    }
+}
+
+function copyCode() {
+    const text =
+        document.getElementById("encryptedOutput").value;
+
+    navigator.clipboard.writeText(text)
+        .then(() => alert("✅ Code copied!"));
+}
+
+</script>
+
+</body>
+</html>
